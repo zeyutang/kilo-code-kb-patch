@@ -127,6 +127,7 @@ The extension detects an unpatched Kilo Code and offers to apply. Three commands
 
 Restart extensions after applying KB Patch: accept the offer in the notification, or run `Cmd+Shift+P` → `Developer: Restart Extension Host`.
 A window reload works too, and is what the editor-title rename needs.
+While any extension's update waits to load, the offer is a window reload instead, since restarting the extension host would leave that update waiting.
 A chat opened with **Open in Tab** shows the change once reopened.
 
 ## How keystrokes are routed

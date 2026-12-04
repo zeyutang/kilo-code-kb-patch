@@ -31,16 +31,30 @@ export function parseKiloVersion(dirName: string): number[] {
   return m ? m[1].split(".").map((n) => parseInt(n, 10)) : [];
 }
 
-// Numeric, component-wise version compare. Must NOT be a string sort: as
-// strings "7.4.11" < "7.4.9" (they differ at the patch digit, "1" vs "9"), which
-// would wrongly rank 7.4.9 above 7.4.11 and pick the older build as "latest".
-export function compareKiloVersions(a: number[], b: number[]): number {
+// Numeric, component-wise version compare, for Kilo Code's versions and any
+// other extension's. Must NOT be a string sort: as strings "7.4.11" < "7.4.9"
+// (they differ at the patch digit, "1" vs "9"), which would wrongly rank 7.4.9
+// above 7.4.11 and pick the older build as "latest".
+export function compareVersions(a: number[], b: number[]): number {
   const len = Math.max(a.length, b.length);
   for (let i = 0; i < len; i++) {
     const diff = (a[i] ?? 0) - (b[i] ?? 0);
     if (diff !== 0) return diff;
   }
   return 0;
+}
+
+// The extensions roots this window loads from, as far as this host can name
+// them: the first two candidates below. As given, so possibly missing or
+// named twice.
+export function loadedExtensionRoots(): string[] {
+  const roots: string[] = [];
+  const kilo = vscode.extensions.getExtension(KILO_EXT_ID);
+  if (kilo) roots.push(path.dirname(kilo.extensionUri.fsPath));
+  if (extensionContext) {
+    roots.push(path.dirname(extensionContext.extensionUri.fsPath));
+  }
+  return roots;
 }
 
 // Candidate extensions roots, most authoritative first:
@@ -53,12 +67,7 @@ export function compareKiloVersions(a: number[], b: number[]): number {
 //   3. Known per-fork default folders.
 // Deduplicated, existing directories only, priority order preserved.
 export function candidateExtensionRoots(): string[] {
-  const roots: string[] = [];
-  const kilo = vscode.extensions.getExtension(KILO_EXT_ID);
-  if (kilo) roots.push(path.dirname(kilo.extensionUri.fsPath));
-  if (extensionContext) {
-    roots.push(path.dirname(extensionContext.extensionUri.fsPath));
-  }
+  const roots = loadedExtensionRoots();
   for (const rel of KNOWN_EXT_DIRS) {
     roots.push(path.join(os.homedir(), rel));
   }
@@ -76,9 +85,8 @@ export function candidateExtensionRoots(): string[] {
 
 // The first candidate root containing a Kilo Code install wins, so the running
 // editor's own install always beats another fork's leftover copy. Within that
-// root, the newest version is chosen (numeric compare; see
-// compareKiloVersions). An unreadable root falls through instead of failing
-// the whole search.
+// root, the newest version is chosen (numeric compare; see compareVersions).
+// An unreadable root falls through instead of failing the whole search.
 export function findLatestKiloExt(): string | undefined {
   for (const root of candidateExtensionRoots()) {
     let entries: string[];
@@ -90,11 +98,26 @@ export function findLatestKiloExt(): string | undefined {
     const dirs = entries.filter((d) => d.startsWith("kilocode.kilo-code-"));
     if (dirs.length === 0) continue;
     dirs.sort((a, b) =>
-      compareKiloVersions(parseKiloVersion(a), parseKiloVersion(b)),
+      compareVersions(parseKiloVersion(a), parseKiloVersion(b)),
     );
     return path.join(root, dirs[dirs.length - 1]);
   }
   return undefined;
+}
+
+// The folders an extensions root's .obsolete file lists, which VS Code deletes
+// at its next launch: the folder an update replaced, an uninstalled one, or
+// the newer folder after a downgrade. The file maps each name to true, and a
+// root without one lists nothing.
+export function readObsolete(root: string): Set<string> {
+  try {
+    const listed = JSON.parse(
+      fs.readFileSync(path.join(root, ".obsolete"), "utf8"),
+    );
+    return new Set(Object.keys(listed).filter((name) => listed[name] === true));
+  } catch {
+    return new Set();
+  }
 }
 
 export function extractVersion(extPath: string): string {

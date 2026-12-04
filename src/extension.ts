@@ -22,11 +22,12 @@ import {
 } from "./host/settings";
 import {
   KNOWN_EXT_DIRS,
-  compareKiloVersions,
+  compareVersions,
   extractVersion,
   findLatestKiloExt,
   parseKiloVersion,
 } from "./install/locate";
+import { updateWaitsIn } from "./install/updates";
 import {
   CHAT_CSS_BLOCKS,
   CHAT_CSS_CORE,
@@ -99,7 +100,12 @@ import {
   reconcileDerivableBonus,
   shippedBonusVariant,
 } from "./bonuses/splices";
-import { notifyBonusRestart } from "./host/restart";
+import {
+  RESTART_OFFERS,
+  notifyBonusRestart,
+  offerRestart,
+  restartFor,
+} from "./host/restart";
 import {
   computeBonusStatus,
   forgetSession,
@@ -109,6 +115,7 @@ import { computeStatus } from "./core/status";
 import {
   refreshStatusPanel,
   replaceStaleStatusPanel,
+  statusHtml,
 } from "./host/status-view";
 import {
   clearSettled,
@@ -295,7 +302,15 @@ export const __test = {
   recordedFor,
   patchSetFor,
   parseKiloVersion,
-  compareKiloVersions,
+  compareVersions,
   KNOWN_EXT_DIRS,
   extractVersion,
+  // The restart offers, and the check that decides between them, against
+  // extensions roots the harness lays out.
+  updateWaitsIn,
+  restartFor,
+  RESTART_OFFERS,
+  offerRestart,
+  notifyBonusRestart,
+  statusHtml,
 };

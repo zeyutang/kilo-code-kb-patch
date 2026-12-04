@@ -52,7 +52,8 @@ module.exports = {
     tabGroups: { all: [], close: async () => true },
   },
   commands: { registerCommand: noop, executeCommand: noop },
-  extensions: { getExtension: () => undefined },
+  // The extensions this host runs: none, unless a section lays out its own.
+  extensions: { getExtension: () => undefined, all: [] },
   TabInputWebview,
   ViewColumn: { Active: 1 },
   ConfigurationTarget: { Global: 1, Workspace: 2, WorkspaceFolder: 3 },

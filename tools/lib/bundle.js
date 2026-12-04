@@ -33,7 +33,7 @@ function findKiloInstalls(test) {
     }
   }
   found.sort((a, b) =>
-    test.compareKiloVersions(
+    test.compareVersions(
       test.parseKiloVersion(path.basename(a.extPath)),
       test.parseKiloVersion(path.basename(b.extPath)),
     ),

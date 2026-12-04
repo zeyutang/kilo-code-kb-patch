@@ -1,9 +1,10 @@
-// What a change on disk needs before the session on screen shows it, and the
-// notifications that offer that restart.
+// What a change on disk needs before the session on screen shows it, the
+// refresh offered for it, and the notifications that offer it.
 
 import vscode = require("vscode");
 import { BONUSES, NOTICE_ORDER } from "../bonuses/registry";
 import type { BonusChanges } from "../bonuses/registry";
+import { updateWaits } from "../install/updates";
 
 // What the running session needs before a change on disk shows. Kilo's webview
 // bundle and stylesheet are fetched afresh when its sidebar view is rebuilt,
@@ -35,16 +36,42 @@ export const RESTART_OFFERS: Record<
   },
 };
 
-// One notification with the one button that applies `scope`. The message ends
-// with the instruction, so callers pass the sentence before it.
+// The refresh to offer for a change that needs `scope`. The extension-host
+// restart is offered only while no extension's update waits to load:
+// workbench.action.restartExtensionHost starts every host again on the folders
+// they ran before, so it would end every agent and session as an update's own
+// restart does and still leave the update waiting. A window reload loads it.
+// So would VS Code's own Restart Extensions, but no command reaches that one.
+// Asked last, since it reads the extensions roots.
+export function restartFor(scope: RestartScope): RestartScope {
+  return scope === "extensions" && updateWaits() ? "window" : scope;
+}
+
+// Said by the notification a click shows in place of the restart it asked for
+// (see offerRestart).
+const UPDATE_LANDED =
+  "Kilo Code KB Patch: An extension update now waits to load, and restarting extensions would leave it waiting.";
+
+// One notification with the one button that applies `scope`, or a window
+// reload while an update waits (see restartFor). The message ends with the
+// instruction, so callers pass the sentence before it.
+//
+// The refresh is chosen when the notification is shown, and the notification
+// can sit in the notification center for hours, so an update may land before
+// the click. The click asks again, and rather than run a refresh its button
+// did not name, it offers the window reload in a notification of its own.
 export function offerRestart(message: string, scope: RestartScope): void {
-  const offer = RESTART_OFFERS[scope];
+  const chosen = restartFor(scope);
+  const offer = RESTART_OFFERS[chosen];
   vscode.window
     .showInformationMessage(`${message} ${offer.verb} to apply.`, offer.label)
     .then((choice) => {
-      if (choice === offer.label) {
-        vscode.commands.executeCommand(offer.command);
+      if (choice !== offer.label) return;
+      if (chosen === "extensions" && updateWaits()) {
+        offerRestart(UPDATE_LANDED, "window");
+        return;
       }
+      vscode.commands.executeCommand(offer.command);
     });
 }
 

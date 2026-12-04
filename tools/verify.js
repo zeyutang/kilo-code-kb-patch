@@ -59,6 +59,7 @@ const SECTIONS = [
   "activate",
   "fingerprint",
   "editor-title",
+  "restart",
   "settings",
   "zero-leakage",
 ].map((name) => ({ name, ...require(`./verify/${name}`) }));

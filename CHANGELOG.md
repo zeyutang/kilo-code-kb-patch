@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- While any extension's update waits to load, KB Patch offers **Reload Window** in place of its **Restart Extensions**, which restarts extensions without loading that update.
+  **Show Status** names the same for an extra waiting to apply
+- Clicking **Restart Extensions** after an extension update has landed offers **Reload Window** instead of restarting
+
 ## 2.1.8
 
 - Fix the opt-in attach-file `+` button on Kilo Code 7.8.9, where it no longer appeared and **Show Status** read it as **unavailable**

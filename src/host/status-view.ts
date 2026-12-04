@@ -5,7 +5,8 @@ import vscode = require("vscode");
 import path = require("path");
 import type { FeatureState } from "../core/features";
 import { extractVersion, findLatestKiloExt } from "../install/locate";
-import { RESTART_OFFERS } from "./restart";
+import { RESTART_OFFERS, restartFor } from "./restart";
+import type { RestartScope } from "./restart";
 import { computeBonusStatus } from "../bonuses/session";
 import type { BonusState, BonusStatus } from "../bonuses/session";
 import { computeStatus } from "../core/status";
@@ -17,7 +18,7 @@ function escapeHtml(s: string): string {
 
 // The page itself, as one string. Built apart from the panel that shows it, so
 // the same markup serves a page being opened and a page being redrawn.
-function statusHtml(
+export function statusHtml(
   version: string,
   verdict: Verdict,
   files: FileStatus[],
@@ -98,12 +99,18 @@ function statusHtml(
       hint: "no matching code — patch needs update",
     },
   };
+  // A pending row names the refresh an offer would name now, which is the
+  // window reload while an extension update waits (see restartFor). That reads
+  // the extensions roots, so it is asked at most once per page.
+  let lifted: RestartScope | undefined;
+  const offered = (needs: RestartScope): RestartScope =>
+    needs === "window" ? needs : (lifted ??= restartFor(needs));
   const bonusRows = bonuses
     .map((b) => {
       const m = bonusMarks[b.state];
       const text =
         b.state === "pending"
-          ? `${RESTART_OFFERS[b.needs].verb.toLowerCase()} to apply`
+          ? `${RESTART_OFFERS[offered(b.needs)].verb.toLowerCase()} to apply`
           : m.hint;
       const hint = text ? `<span class="hint">${escapeHtml(text)}</span>` : "";
       return `<div class="row"><span class="mark ${

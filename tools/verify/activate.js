@@ -1,6 +1,6 @@
 // What a launch wires up, taken through activate() itself: the commands
-// package.json contributes, the settings listener, and the question whether to
-// apply. The commands section calls what activate calls, in the same order;
+// package.json contributes, the settings listener, the install watcher, and
+// the question whether to apply. The commands section calls what activate calls, in the same order;
 // this one goes through activate and the handlers it registers, against a copy
 // of the build laid out where activation looks for Kilo Code.
 //
@@ -112,11 +112,27 @@ module.exports = {
         await new Promise((resolve) => setImmediate(resolve));
       }
     };
+    // What the install watcher starts runs when the file events arrive, so
+    // that is waited for by the clock.
+    const waitFor = async (condition, ms) => {
+      const until = Date.now() + ms;
+      while (!condition() && Date.now() < until) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      return condition();
+    };
     // A fresh extension host, with the global state an editor keeps across
-    // them.
+    // them. The host before it ends first, taking what it registered with it,
+    // as a restart does.
     const memory = new Map();
     let launched;
+    const endHost = () => {
+      for (const registered of launched?.subscriptions.splice(0) ?? []) {
+        registered.dispose();
+      }
+    };
     const launch = async (choice) => {
+      endHost();
       test.forgetSession();
       commands = new Map();
       listeners = [];
@@ -163,8 +179,8 @@ module.exports = {
       check(
         registered() === contributed &&
           listeners.length === 1 &&
-          launched.subscriptions.length === commands.size + 1,
-        "with an install, it also registers the settings listener, each as a disposable",
+          launched.subscriptions.length === commands.size + 2,
+        "with an install, it also registers the settings listener and the install watcher, each as a disposable",
         `${registered()}, ${listeners.length} listener(s), ${launched.subscriptions.length} disposable(s)`,
       );
       const prompt = `Kilo Code KB Patch: v${source.version} detected, apply patches?`;
@@ -272,11 +288,79 @@ module.exports = {
         `got "${test.computeStatus(dist).verdict}"`,
       );
 
+      // A Kilo Code update landing while this host runs, laid down the way VS
+      // Code lays one down: extracted beside the others, stamped, renamed into
+      // place, and the folder it replaces listed in .obsolete.
+      const parts = source.version.split(".").map(Number);
+      parts[parts.length - 1] += 1;
+      const next = parts.join(".");
+      const update = path.join(
+        extensions,
+        `kilocode.kilo-code-${next}-harness`,
+      );
+      const staging = path.join(extensions, ".harness-staging");
+      fs.mkdirSync(path.join(staging, "dist"), { recursive: true });
+      for (const [name, body] of Object.entries(pristine)) {
+        fs.writeFileSync(path.join(staging, "dist", name), body);
+      }
+      fs.writeFileSync(
+        path.join(staging, "package.json"),
+        JSON.stringify({ __metadata: { installedTimestamp: Date.now() } }),
+      );
+      messages = [];
+      answer = "Apply";
+      fs.renameSync(staging, update);
+      fs.writeFileSync(
+        path.join(extensions, ".obsolete"),
+        JSON.stringify({ [path.basename(kilo)]: true }),
+      );
+      const asked = `Kilo Code KB Patch: v${next} detected, apply patches?`;
+      const offer = () =>
+        messages.find((m) => m.text.startsWith("Kilo Code KB Patch: Patched "));
+      await waitFor(() => offer() !== undefined, 20_000);
+      check(
+        messages[0]?.text === asked &&
+          messages.filter((m) => m.text === asked).length === 1,
+        "an update landing while the host runs is asked about once, with no restart first",
+        JSON.stringify(messages.map((m) => m.text)),
+      );
+      const updated = test.computeStatus(path.join(update, "dist")).verdict;
+      check(
+        updated === "fully patched" &&
+          offer()?.text.includes(` on v${next}. `) &&
+          offer()?.items.join() === "Reload Window",
+        "Apply patches the update and offers the window reload that loads it",
+        `${updated}, ${JSON.stringify(offer())}`,
+      );
+      // A setting changed before that reload is written where the reload
+      // loads from, and the restart it offers is the same reload.
+      const buttonsIn = (dir) =>
+        countOccurrences(
+          fs.readFileSync(path.join(dir, test.CHAT_SCRIPT_FILE), "utf8"),
+          marker,
+        );
+      shim.setConfig({ addAttachFileButton: true });
+      await change(true);
+      check(
+        buttonsIn(path.join(update, "dist")) === (carried ? 1 : 0) &&
+          buttons() === 0 &&
+          messages.some(
+            (m) =>
+              m.text.includes("attach-file button") &&
+              m.items.join() === "Reload Window",
+          ) === carried,
+        carried
+          ? "a setting changed before that reload lands in the update, offering the same reload"
+          : "a setting changed before that reload finds no button this build can carry",
+        JSON.stringify(messages),
+      );
+
       check(
         extension.deactivate() === undefined,
         "deactivate has nothing to undo",
       );
     } finally {
+      endHost();
       for (const panel of panels) panel.dispose();
       Object.assign(shim.commands, { registerCommand: saved.registerCommand });
       Object.assign(shim.workspace, {

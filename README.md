@@ -54,7 +54,7 @@ Patched, menus and tooltips ignore the hidden cursor until you move the mouse.
 ### Bonus
 
 Optional extras, all off by default.
-Enable them from the Settings UI (search "Kilo Code KB Patch") or in your `settings.json`, then accept the restart KB Patch offers (or run `Cmd+Shift+P` → `Developer: Restart Extension Host`).
+Enable them from the Settings UI (search "Kilo Code KB Patch") or in your `settings.json`, then accept the restart KB Patch offers (or restart by hand as under [Get Kilo Code patched](#get-kilo-code-patched)).
 The editor-title rename is the one extra that needs a window reload instead, and its offer says so.
 To turn one off, put it back to its default (or run **Restore Originals**, which switches every extra off) and restart the same way.
 
@@ -126,8 +126,9 @@ The extension detects an unpatched Kilo Code and offers to apply. Three commands
 - **Show Status**
 
 Restart extensions after applying KB Patch: accept the offer in the notification, or run `Cmd+Shift+P` → `Developer: Restart Extension Host`.
-A window reload works too, and is what the editor-title rename needs.
-While any extension's update waits to load, the offer is a window reload instead, since restarting the extension host would leave that update waiting.
+Reload the window instead (`Developer: Reload Window`) for the editor-title rename.
+Reload it too while any extension's update waits to load (the Extensions view lists it under **Restart Required**), since restarting the extension host would leave that update waiting.
+The offer in the notification makes both choices for you.
 A chat opened with **Open in Tab** shows the change once reopened.
 
 ## How keystrokes are routed
@@ -169,7 +170,9 @@ Model and mode pickers, confirmations, `@`-mentions. The patch leaves these alon
 
 ## Troubleshooting
 
-- **No effect:** restart extensions (`Developer: Restart Extension Host`) or reload the window after applying.
-- **Stopped working after a Kilo Code update:** updates overwrite the patched files. KB Patch offers to re-apply on the next launch or restart, and you can run it yourself with `Cmd+Shift+P` → `Kilo Code KB Patch: Apply Patches`.
+- **No effect:** reload the window (`Developer: Reload Window`) after applying.
+- **Stopped working after a Kilo Code update:** updates overwrite the patched files.
+  KB Patch asks to re-apply as soon as the update installs: choose **Apply** before restarting, and the window reload it then offers loads the update patched.
+  You can also run it yourself with `Cmd+Shift+P` → `Kilo Code KB Patch: Apply Patches`.
 - **"Could not find a kilocode.kilo-code-\* install":** Kilo Code is not installed in this editor (the message lists every folder searched).
   Install Kilo Code first, then re-run **Apply Patches**.

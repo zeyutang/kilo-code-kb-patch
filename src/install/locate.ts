@@ -85,8 +85,13 @@ export function candidateExtensionRoots(): string[] {
 
 // The first candidate root containing a Kilo Code install wins, so the running
 // editor's own install always beats another fork's leftover copy. Within that
-// root, the newest version is chosen (numeric compare; see compareVersions).
-// An unreadable root falls through instead of failing the whole search.
+// root, the newest version is chosen (numeric compare; see compareVersions),
+// leaving out the folders its .obsolete file lists (see readObsolete): after a
+// downgrade the newer folder is one of them, and patching it would leave the
+// version that loads next unpatched. A root whose every Kilo Code folder is
+// listed there (an uninstall) still answers, with none, since the roots after
+// it may belong to another editor. An unreadable root falls through instead of
+// failing the whole search.
 export function findLatestKiloExt(): string | undefined {
   for (const root of candidateExtensionRoots()) {
     let entries: string[];
@@ -97,10 +102,13 @@ export function findLatestKiloExt(): string | undefined {
     }
     const dirs = entries.filter((d) => d.startsWith("kilocode.kilo-code-"));
     if (dirs.length === 0) continue;
-    dirs.sort((a, b) =>
+    const obsolete = readObsolete(root);
+    const live = dirs.filter((d) => !obsolete.has(d));
+    if (live.length === 0) return undefined;
+    live.sort((a, b) =>
       compareVersions(parseKiloVersion(a), parseKiloVersion(b)),
     );
-    return path.join(root, dirs[dirs.length - 1]);
+    return path.join(root, live[live.length - 1]);
   }
   return undefined;
 }

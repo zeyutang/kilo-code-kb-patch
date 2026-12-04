@@ -59,6 +59,7 @@ const SECTIONS = [
   "activate",
   "fingerprint",
   "editor-title",
+  "installs",
   "restart",
   "settings",
   "zero-leakage",

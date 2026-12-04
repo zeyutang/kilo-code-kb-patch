@@ -1,10 +1,12 @@
 # Changelog
 
-## Unreleased
+## 2.2.0
 
 - While any extension's update waits to load, KB Patch offers **Reload Window** in place of its **Restart Extensions**, which restarts extensions without loading that update.
   **Show Status** names the same for an extra waiting to apply
 - Clicking **Restart Extensions** after an extension update has landed offers **Reload Window** instead of restarting
+- KB Patch asks to patch a Kilo Code update as soon as it installs, and the **Reload Window** it then offers loads the update patched, where before the update loaded unpatched and needed a second restart
+- After a Kilo Code downgrade, KB Patch patches the version that loads next rather than the newer one VS Code removes
 
 ## 2.1.8
 

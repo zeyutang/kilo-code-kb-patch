@@ -226,7 +226,15 @@ async function main() {
   };
 
   // A fresh extension host: what a restart or a reload gives the extension.
+  // The host before it ends first, taking what it registered with it, the
+  // install watcher among them.
+  const endHost = () => {
+    for (const registered of context?.subscriptions.splice(0) ?? []) {
+      registered.dispose();
+    }
+  };
   const launch = (choice) => async () => {
+    endHost();
     test.forgetSession();
     commands.clear();
     listeners = [];
@@ -249,6 +257,7 @@ async function main() {
 
   let context;
   const timeline = async () => {
+    endHost();
     layOut();
     shim.setConfig({});
     const memory = new Map();
@@ -337,6 +346,7 @@ async function main() {
       );
     }
   } finally {
+    endHost();
     shim.setConfig({});
     fs.rmSync(sandbox, { recursive: true, force: true });
   }

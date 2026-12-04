@@ -28,6 +28,7 @@ import {
   parseKiloVersion,
 } from "./install/locate";
 import { updateWaitsIn } from "./install/updates";
+import { installComplete, watchKiloInstalls } from "./install/watch";
 import {
   CHAT_CSS_BLOCKS,
   CHAT_CSS_CORE,
@@ -161,12 +162,27 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (suspendReconcile) return;
       if (!e.affectsConfiguration("kiloCodeKbPatch")) return;
-      notifyBonusRestart(reconcileBonuses(extPath));
-      markSettled(extPath);
+      // The install the next restart loads, which is not the one this host
+      // started with once an update has landed (see watchKiloInstalls).
+      const target = findLatestKiloExt();
+      if (!target) return;
+      notifyBonusRestart(reconcileBonuses(target));
+      markSettled(target);
       refreshStatusPanel();
     }),
+    // A Kilo update landing while this host runs is asked about as a launch
+    // would ask, so Apply and the window reload it then offers load the update
+    // patched, where a launch would ask only after a restart had loaded it.
+    watchKiloInstalls(extPath, askToApply),
   );
 
+  askToApply(extPath);
+}
+
+// What a launch does to the install it found, and what the install watcher
+// does to one that lands later: nothing when the install is settled, and
+// otherwise the bonus reconcile followed by the question whether to apply.
+function askToApply(extPath: string): void {
   const pass = startupPass(extPath);
   if (pass.settled) return;
   const startupBonuses = pass.bonuses;
@@ -313,4 +329,8 @@ export const __test = {
   offerRestart,
   notifyBonusRestart,
   statusHtml,
+  // Which install the extension works on, and the watch for one landing.
+  findLatestKiloExt,
+  installComplete,
+  watchKiloInstalls,
 };

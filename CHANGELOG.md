@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.1
+
+- Fix `Escape` in the chat box on Kilo Code 7.8.43 and later, where a bare `Escape` aborted the running turn even with text in the chat box, and **Show Status** read the chat `Escape` patch as needing an update
+
 ## 2.2.0
 
 - While any extension's update waits to load, KB Patch offers **Reload Window** in place of its **Restart Extensions**, which restarts extensions without loading that update.

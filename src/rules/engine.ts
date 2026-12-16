@@ -377,11 +377,25 @@ function symbolMap(
 }
 
 // One shape and how to rebuild its edit from a match: the captures are the
-// symbols, named in capture order.
+// symbols, named in capture order. A shape that captures a stretch it does not
+// read may also need a condition on what the stretch holds, one a regex cannot
+// state, and `refusal` says why a unique match fails it.
 interface Shape {
   shape: string;
   names: string[];
   build: (match: RegExpExecArray) => string;
+  refusal?: (match: RegExpExecArray) => string | undefined;
+}
+
+// What one unique match of a shape derives, or why it refuses.
+function deriveMatch(form: Shape, m: RegExpExecArray): DeriveResult {
+  const refused = form.refusal?.(m);
+  if (refused !== undefined) return { error: refused };
+  return {
+    original: m[0],
+    patched: form.build(m),
+    symbols: symbolMap(form.names, m),
+  };
 }
 
 // Most rules are a single shape plus a rebuild function.
@@ -391,6 +405,7 @@ export function shapeRule({
   shape,
   names,
   build,
+  refusal,
   description,
 }: Shape & Omit<ShapeRule, "derive">): ShapeRule {
   return {
@@ -400,12 +415,7 @@ export function shapeRule({
     derive(content) {
       const matches = findAll(content, shape);
       if (matches.length !== 1) return { matches: matches.length };
-      const m = matches[0];
-      return {
-        original: m[0],
-        patched: build(m),
-        symbols: symbolMap(names, m),
-      };
+      return deriveMatch({ shape, names, build, refusal }, matches[0]);
     },
   };
 }
@@ -433,13 +443,7 @@ export function formsRule({
         .filter((hit) => hit.matches.length > 0);
       const total = live.reduce((n, hit) => n + hit.matches.length, 0);
       if (total !== 1) return { matches: total };
-      const { form, matches } = live[0];
-      const m = matches[0];
-      return {
-        original: m[0],
-        patched: form.build(m),
-        symbols: symbolMap(form.names, m),
-      };
+      return deriveMatch(live[0].form, live[0].matches[0]);
     },
   };
 }

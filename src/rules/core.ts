@@ -18,6 +18,17 @@ const ENTER_SEND_SHAPE = `(${ID})\\((${ID})\\)&&!\\2\\.shiftKey&&\\(\\2\\.preven
 const enterSendBuild = (m: RegExpExecArray) =>
   `${m[1]}(${m[2]})&&(${m[2]}.metaKey||${m[2]}.ctrlKey)&&(${m[2]}.preventDefault(),${m[3]}())`;
 
+// What the chat Escape helper calls to test for a dismissal and to run one, for
+// the `chat-escape` rule below: a function or a method, with no arguments.
+const ESCAPE_CALLEE = `${ID}(?:\\.${ID})?`;
+const ESCAPE_CALL = `${ESCAPE_CALLEE}\\(\\)`;
+
+// The callee of each condition a stretch of that helper names, in order, where
+// `form` is one conjunct or one branch with the condition's callee captured.
+function escapeConditions(stretch: string, form: string): string[] {
+  return [...stretch.matchAll(new RegExp(form, "g"))].map((m) => m[1]);
+}
+
 // The two live forms of the mention controller, for the `mention-escape` rule
 // below. Each returns a derive result, so an unmatched form reports its own
 // match count and the rule can tell "the shape moved" from "this build is the
@@ -152,30 +163,66 @@ export const RULES: ShapeRule[] = [
   // The chat textarea's Escape. Through 7.5.16 this was two consecutive `if`
   // statements, a ghost-text dismiss followed by the abort, and only the abort
   // was patched. 7.6.0 hoisted both into one helper and added a third case, the
-  // goal-mode cancel that arrived with `/goal`, so the whole triage is now one
+  // goal-mode cancel that arrived with `/goal`, so the whole triage became one
   // ternary chain: popup-selector open, then ghost text, then goal mode, then
-  // abort. The edit still gates the abort alone and leaves the two Kilo-owned
-  // dismissals to fire whatever the textarea holds, so the shipped contract is
-  // unchanged; only the expression it has to be spliced into moved.
+  // abort. 7.8.43 removed Kilo's autocomplete and the ghost-text case with it
+  // (Kilo-Org/kilocode#16698), leaving popup, goal mode, abort. The edit gates
+  // the abort alone and leaves every Kilo-owned dismissal to fire whatever the
+  // textarea holds, so the shipped contract held through both changes. Only
+  // the expression it has to be spliced into moved.
   formsRule({
     key: "chat-escape",
     file: "webview.js",
     forms: [
       // v7.6.0+: one helper, with `busy` last in the bail-out test. Adding our
-      // guard as an alternative to `!busy()` is what keeps the two earlier
-      // branches reachable, and a bail returns !1 without consuming the event,
-      // exactly as the unmatched `if` used to fall through to the
+      // guard as an alternative to `!busy()` is what keeps the dismissals
+      // ahead of it reachable, and a bail returns !1 without consuming the
+      // event, exactly as the unmatched `if` used to fall through to the
       // document-level handler that doc-escape guards.
+      //
+      // Which dismissals run ahead of the abort is Kilo's to change, and it
+      // has, in both directions, so they are captured rather than spelled
+      // out: the bail-out test's conjuncts (`!cond()&&`, one per dismissal)
+      // and the chain's branches (`cond()?act():`), written back verbatim, the
+      // treatment doc-escape's "nothing to abort" test gets. With the ghost
+      // text and the goal mode captured, the shape emits byte for byte the
+      // edit every earlier build got, reviewed or derived.
+      //
+      // The edit names nothing inside either stretch. What it does rely on is
+      // that the two name the same conditions. A branch the bail-out test does
+      // not rule out would be gated along with the abort, so a draft in the
+      // box would keep Escape from that dismissal too, and a condition the
+      // test rules out with no branch behind it would leave the abort ungated
+      // while it holds. Either is reported for a human instead of derived.
       {
         shape:
           `(${ID})\\.key!=="Escape"\\?!1:(${ID})\\(\\)\\?!0:` +
-          `!(${ID})\\.text\\(\\)&&!(${ID})\\.active\\(\\)&&!(${ID})\\(\\)\\?!1:` +
+          `((?:!${ESCAPE_CALL}&&)*)!(${ID})\\(\\)\\?!1:` +
           `\\(\\1\\.preventDefault\\(\\),\\1\\.stopPropagation\\(\\),` +
-          `\\3\\.text\\(\\)\\?\\3\\.dismiss\\(\\):` +
-          `\\4\\.active\\(\\)\\?\\4\\.cancel\\(\\):(${ID})\\.abort\\(\\),!0\\)`,
-        names: ["event", "popup", "ghost", "goal", "busy", "store"],
+          `((?:${ESCAPE_CALL}\\?${ESCAPE_CALL}:)*)(${ID})\\.abort\\(\\),!0\\)`,
+        names: [
+          "event",
+          "popup",
+          "nothingPending",
+          "busy",
+          "dismissals",
+          "store",
+        ],
+        refusal: (m) => {
+          const tested = escapeConditions(m[3], `!(${ESCAPE_CALLEE})\\(\\)&&`);
+          const dismissed = escapeConditions(
+            m[5],
+            `(${ESCAPE_CALLEE})\\(\\)\\?${ESCAPE_CALL}:`,
+          );
+          const same =
+            tested.every((c) => dismissed.includes(c)) &&
+            dismissed.every((c) => tested.includes(c));
+          return same
+            ? undefined
+            : "the Escape helper's bail-out test and its dismissals name different conditions, so the edit would not gate the abort alone";
+        },
         build: (m) =>
-          `${m[1]}.key!=="Escape"?!1:${m[2]}()?!0:!${m[3]}.text()&&!${m[4]}.active()&&(!${m[5]}()||!${m[1]}.shiftKey&&${m[1]}.target?.value?.trim())?!1:(${m[1]}.preventDefault(),${m[1]}.stopPropagation(),${m[3]}.text()?${m[3]}.dismiss():${m[4]}.active()?${m[4]}.cancel():${m[6]}.abort(),!0)`,
+          `${m[1]}.key!=="Escape"?!1:${m[2]}()?!0:${m[3]}(!${m[4]}()||!${m[1]}.shiftKey&&${m[1]}.target?.value?.trim())?!1:(${m[1]}.preventDefault(),${m[1]}.stopPropagation(),${m[5]}${m[6]}.abort(),!0)`,
       },
       // v7.4.17 through v7.5.16: the standalone abort statement.
       {

@@ -145,13 +145,13 @@ Approve or deny a tool or command. The only surface the patch rewires.
 
 The chat box content decides where each key goes:
 
-| Key              | Chat box empty | Chat box has text         |
-| ---------------- | -------------- | ------------------------- |
-| `Enter`          | Approve        | New line                  |
-| `Space`          | Approve        | Space                     |
-| `Cmd/Ctrl+Enter` | Approve        | Approve                   |
-| `Escape`         | Deny           | Dismiss autocomplete only |
-| `Shift+Escape`   | Deny           | Deny                      |
+| Key              | Chat box empty | Chat box has text |
+| ---------------- | -------------- | ----------------- |
+| `Enter`          | Approve        | New line          |
+| `Space`          | Approve        | Space             |
+| `Cmd/Ctrl+Enter` | Approve        | Approve           |
+| `Escape`         | Deny           | Nothing           |
+| `Shift+Escape`   | Deny           | Deny              |
 
 Denying and aborting use `Shift+Escape` (not `Cmd+Escape`, which is Claude Code's quick-launch shortcut).
 

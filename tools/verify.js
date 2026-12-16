@@ -49,6 +49,7 @@ const SECTIONS = [
   "chat-stylesheet",
   "core-upgrade",
   "permission-keys",
+  "chat-escape",
   "chat-history",
   "literal-replacement",
   "needs-patching",
